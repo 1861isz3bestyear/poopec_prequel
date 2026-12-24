@@ -45,10 +45,5 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > "$keydir/known_hosts"
           ssh_opts=(-o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
                     -o "UserKnownHostsFile=$keydir/known_hosts" -i "$keydir/key" -p "${VPS_PORT:-22}")
-          git archive "$GITHUB_SHA" | ssh "${ssh_opts[@]}" -l "$VPS_USER" -- "$VPS_HOST" '
-            set -eu
-            stage=$(mktemp -d)
-            trap '\''rm -rf "$stage"'\'' EXIT
-            tar -xf - -C "$stage"
-            bash "$stage/deploy/vps.sh" "$stage"
-          '
+          ssh "${ssh_opts[@]}" -l "$VPS_USER" -- "$VPS_HOST" \
+            "bash -s -- '$GITHUB_SHA'" < deploy/vps.sh

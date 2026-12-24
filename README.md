@@ -4,7 +4,14 @@ A standalone BTCUSDT oscillator trader for Bybit Demo. The default `config.json`
 
 ## Install on a Linux VPS
 
-Copy this directory to a permanent location. From that directory, create the private environment file and enter the key and secret for your dedicated Bybit Demo account.
+Clone the public repository on the VPS:
+
+```sh
+git clone https://github.com/1861isz3bestyear/poopec_prequel.git ~/poopec_prequel
+cd ~/poopec_prequel
+```
+
+From the checkout, create the private environment file and enter the key and secret for your dedicated Bybit Demo account.
 
 ```sh
 install -m 600 bybitdemoapi.env.example bybitdemoapi.env
@@ -36,13 +43,24 @@ Execution uses the Bybit Demo linear market, one-way mode and 1× leverage. Entr
 
 Keep `bybit_demo_tunnel.sqlite` across restarts. It stores intent before submission and associates deterministic order IDs with processed candles. An ambiguous submission is reconciled by ID. Unknown positions or open orders block entry. Stopping the process leaves exchange protection in place. Use a dedicated demo BTC position and avoid running another trader against it. Start with a new journal for this project, with previous exposure and orders cleared. Strategy changes require a separate journal, except for the adjustable trailing-stop percentage.
 
+## Update directly on the VPS
+
+```sh
+cd ~/poopec_prequel
+git pull --ff-only
+./install.sh --no-start
+systemctl --user restart poopec_prequel
+```
+
+Git leaves ignored credentials, the virtual environment and SQLite state in place. If you have an older copied directory without a .git folder, stop the old service, move the directory aside, clone into the original path, and copy your credentials, strategy config and SQLite files (including any WAL/SHM companions) from the stopped installation before restarting.
+
 ## GitHub Actions installation and updates
 
 The **Test and deploy** workflow runs tests for pull requests and pushes to main. Once the VPS is configured, a passing main build installs or updates the service. **Actions → Test and deploy → Run workflow → main** deploys the current main revision on demand.
 
-1. On the VPS, use the regular Linux user who will run the service. Enable its systemd user manager across logouts with `sudo loginctl enable-linger "$(id -un)"`. Install curl and CA certificates if needed. Create `~/poopec_prequel/bybitdemoapi.env` with mode 600 containing `BYBIT_API_KEY` and `BYBIT_API_SECRET` from Bybit Demo. An existing installation can keep its credentials, config, and journal.
+1. Clone the repository as shown above. On the VPS, use the regular Linux user who will run the service. Enable its systemd user manager across logouts with `sudo loginctl enable-linger "$(id -un)"`. Install curl and CA certificates if needed. Create `~/poopec_prequel/bybitdemoapi.env` with mode 600 containing `BYBIT_API_KEY` and `BYBIT_API_SECRET` from Bybit Demo. An existing installation can keep its credentials, config, and journal.
 2. Authorize a dedicated deployment SSH public key in that user's `~/.ssh/authorized_keys`. In GitHub **Settings → Secrets and variables → Actions**, add repository secret **VPS_SSH_KEY** containing its private key, and **VPS_KNOWN_HOSTS** containing the verified SSH host key line for the VPS (use `[host]:port` for a nonstandard port). Verify the host fingerprint through the VPS console.
 3. In the same settings, add repository variables **VPS_USER**, optionally **VPS_PORT** (default 22), and **VPS_HOST**. Setting VPS_HOST enables deployment. The GitHub-hosted runner needs SSH access to the VPS.
-4. Trigger the workflow. Deployment installs from the tested commit, keeps an existing local config and SQLite files, and starts the demo service. After an update, use `journalctl --user -u poopec_prequel -f` on the VPS for exchange and signal logs.
+4. Trigger the workflow. Deployment installs from the tested commit, fast-forwards the VPS checkout with git pull and preserves SQLite files, and starts the demo service. After an update, use `journalctl --user -u poopec_prequel -f` on the VPS for exchange and signal logs.
 
-The VPS does not need a GitHub access token. Trading credentials remain on the VPS.
+Deployment refuses conflicting local changes. Keep the checkout on main. The public repository can be cloned and pulled over HTTPS without a GitHub access token. Trading credentials remain on the VPS.

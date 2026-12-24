@@ -1,34 +1,28 @@
 #!/usr/bin/env bash
-# Run as the user owning the demo bot and its systemd user manager.
+# Runs over SSH as the user owning the VPS checkout and systemd service.
 set -euo pipefail
-stage=${1:?expected extracted release directory}
-dest="$HOME/poopec_prequel"
-mkdir -p "$dest"
-exec 9>"$dest/.deployment.lock"
+revision=${1:?expected tested commit SHA}
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+cd "$HOME/poopec_prequel"
+[[ "$(git rev-parse --show-toplevel)" == "$(pwd -P)" ]]
+[[ "$(git branch --show-current)" == main ]]
+exec 9>.deployment.lock
 flock 9
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
-unit=poopec_prequel.service
-test -s "$dest/bybitdemoapi.env" || { echo "Create $dest/bybitdemoapi.env with demo credentials first." >&2; exit 1; }
+test -s bybitdemoapi.env || { echo 'Create ~/poopec_prequel/bybitdemoapi.env first.' >&2; exit 1; }
 systemctl --user show-environment >/dev/null
-# Prepare the new version and verify dependencies before interrupting a running bot.
-# The shared venv path is stable because uv console scripts use absolute paths.
-if command -v uv >/dev/null; then
-    uv_bin=$(command -v uv)
-else
-    uv_bin="$HOME/.local/bin/uv"
+git fetch origin main
+# A queued run must never roll a newer main checkout backwards.
+if [[ "$(git rev-parse FETCH_HEAD)" != "$revision" ]]; then
+    echo "A newer main revision exists. Skipping this deployment."
+    exit 0
 fi
-if [[ -x "$uv_bin" ]]; then
-    "$uv_bin" run --project "$stage" --locked --directory "$stage" python -m pytest -q
-fi
-if systemctl --user is-active --quiet "$unit"; then
-    systemctl --user stop "$unit"
-fi
-# Copy tracked application files only. Preserve the journal, input archive,
-# credentials, local strategy settings, and existing virtual environment.
-(cd "$stage" && tar --exclude='./.venv' --exclude='./.pytest_cache' --exclude='__pycache__' --exclude='./config.json' -cf - .) | tar -xf - -C "$dest"
-if [[ ! -e "$dest/config.json" ]]; then
-    cp "$stage/config.json" "$dest/config.json"
-fi
-"$dest/install.sh"
-systemctl --user is-active "$unit"
+git merge-base --is-ancestor HEAD "$revision"
+# Only the VPS strategy config may be customized in the tracked tree.
+git diff --quiet HEAD -- . ':(exclude)config.json' || { echo 'Commit or stash local code changes first.' >&2; exit 1; }
+git pull --ff-only origin "$revision"
+[[ "$(git rev-parse HEAD)" == "$revision" ]]
+./install.sh --no-start
+systemctl --user restart poopec_prequel.service
+systemctl --user is-active poopec_prequel.service
