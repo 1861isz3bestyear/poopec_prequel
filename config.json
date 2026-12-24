@@ -1,0 +1,51 @@
+{
+  "strategy_mode": "Snapshot tunnel",
+  "timeframe": "5m",
+  "trend": false,
+  "open_order_vwap_sigma": 0,
+  "close_order_vwap_sigma": 0,
+  "initial_capital": 1000.0,
+  "stop_loss_pct": 1.3,
+  "allow_immediate_reentry": true,
+  "vwap_anchor_reset_weeks": 1,
+  "anchor_before_strategy_start": false,
+  "anchor_before_days": 0,
+  "data_source": "Bybit REST",
+  "ticker": "BTC_USDT",
+  "reverse_ticker": false,
+  "open_position_side": "Both",
+  "minimum_order_size": 5.0,
+  "stop_loss_basis": "Position",
+  "hedge_entry_timeout_bars": 3,
+  "leverage": 1,
+  "slippage_bps": 2.0,
+  "take_profit_pct": 1.8,
+  "tunnel": {
+    "level_range": {
+      "enabled": true,
+      "distance": 0.2
+    },
+    "tight_width": 0.005,
+    "proximity": 0.001,
+    "insurance_offset": 0.001,
+    "negative_long_tp_offset": 0.001,
+    "cap_negative_long_tp": true,
+    "state_override": null,
+    "use_gex": false,
+    "use_book": true,
+    "use_margin": true,
+    "margin_source": "bitget_growth",
+    "use_oi": false,
+    "oi_mode": "momentum",
+    "oi_momentum_minimum": 1.0,
+    "votes": 1,
+    "long_threshold": 60.0,
+    "short_threshold": 40.0,
+    "maximum_age": 600.0,
+    "retest": {
+      "lookback": 5,
+      "interval": "5m",
+      "mode": "either"
+    }
+  }
+}

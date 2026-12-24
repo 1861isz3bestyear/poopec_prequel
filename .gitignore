@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.sqlite*
+*.env
+*.instance.lock
+*.collection.lock
+tunnel_inputs.lock
+
+.ruff_cache/
+.deployment.lock

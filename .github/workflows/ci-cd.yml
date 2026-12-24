@@ -1,0 +1,54 @@
+name: Test and deploy
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run --locked python -m pytest -q
+      - run: bash -n deploy/vps.sh && sh -n install.sh
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.VPS_HOST != ''
+    runs-on: ubuntu-latest
+    concurrency:
+      group: poopec-prequel-vps
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tested revision on VPS
+        shell: bash
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_PORT: ${{ vars.VPS_PORT }}
+          DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${VPS_USER:?Set VPS_USER}" "${DEPLOY_KEY:?Set VPS_SSH_KEY}" "${KNOWN_HOSTS:?Set VPS_KNOWN_HOSTS}"
+          keydir=$(mktemp -d)
+          trap 'rm -rf "$keydir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$keydir/key"
+          chmod 600 "$keydir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$keydir/known_hosts"
+          ssh_opts=(-o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+                    -o "UserKnownHostsFile=$keydir/known_hosts" -i "$keydir/key" -p "${VPS_PORT:-22}")
+          git archive "$GITHUB_SHA" | ssh "${ssh_opts[@]}" -l "$VPS_USER" -- "$VPS_HOST" '
+            set -eu
+            stage=$(mktemp -d)
+            trap '\''rm -rf "$stage"'\'' EXIT
+            tar -xf - -C "$stage"
+            bash "$stage/deploy/vps.sh" "$stage"
+          '
